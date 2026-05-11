@@ -1,0 +1,66 @@
+import multiprocessing as mp
+import queue
+import time
+
+# Agent: 生成内容
+def agent_content_creator(task_queue, review_queue):
+    while True:
+        try:
+            task = task_queue.get(timeout=5) # 获取任务
+            print("[内容生成] 收到任务：", task)
+            content = f"{task} - 这是自动生成的内容。"
+            time.sleep(1)
+            review_queue.put(content)
+            print("[内容生成] 已输出内容，等待审核。")
+        except queue.Empty:
+            break
+
+# Agent: 审核内容
+def agent_reviewer(review_queue, publish_queue):
+    while True:
+        try:
+            content = review_queue.get(timeout=5)
+            print("[审核] 审核内容：", content)
+            if "违规" not in content:  # 简单合规审查
+                publish_queue.put(content)
+                print("[审核] 通过，进入发布队列。")
+            else:
+                print("[审核] 未通过，已拦截。")
+            time.sleep(0.5)
+        except queue.Empty:
+            break
+
+# Agent: 发布内容
+def agent_publisher(publish_queue):
+    while True:
+        try:
+            content = publish_queue.get(timeout=5)
+            print(f"[发布] 正在发布内容：{content}")
+            # 这里可扩展集成微博/公众号/抖音API
+            time.sleep(0.5)
+        except queue.Empty:
+            break
+
+if __name__ == '__main__':
+    # 各环节队列
+    task_queue = mp.Queue()
+    review_queue = mp.Queue()
+    publish_queue = mp.Queue()
+    # 初始化任务
+    for i in range(5):
+        task_queue.put(f"运营任务 #{i+1}")
+
+    # 启动各Agent进程
+    p1 = mp.Process(target=agent_content_creator, args=(task_queue, review_queue))
+    p2 = mp.Process(target=agent_reviewer, args=(review_queue, publish_queue))
+    p3 = mp.Process(target=agent_publisher, args=(publish_queue,))
+
+    p1.start()
+    p2.start()
+    p3.start()
+
+    p1.join()
+    p2.join()
+    p3.join()
+
+    print("[主进程] 所有任务已完成。")
